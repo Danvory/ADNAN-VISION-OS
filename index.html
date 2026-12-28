@@ -3465,4 +3465,74 @@ const e12=enhance;enhance=()=>{e12();const m=env&&sec&&app.querySelector('.shell
 render();
 })();
 </script>
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+  const SUPABASE_URL = 'https://zafzjfltallstkntdsjb.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_sqmcKDwsbHBNC8h4XsL3Yg_a3ALUS1a';
+  const DOC_ID = 'main';
+  const FIELD_IDS = ['notes', 'priority']; // Replace with your actual input/select/checkbox IDs
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  let saveTimer = null;
+
+  function readState() {
+    const state = {};
+    for (const id of FIELD_IDS) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      state[id] = el.type === 'checkbox' ? el.checked : el.value;
+    }
+    return state;
+  }
+
+  function applyState(state) {
+    if (!state) return;
+    for (const id of FIELD_IDS) {
+      const el = document.getElementById(id);
+      if (!el || !(id in state)) continue;
+      if (el.type === 'checkbox') el.checked = Boolean(state[id]);
+      else el.value = state[id];
+    }
+  }
+
+  async function loadState() {
+    const { data, error } = await supabase
+      .from('dashboard_state')
+      .select('state')
+      .eq('id', DOC_ID)
+      .maybeSingle();
+
+    if (error) {
+      console.error('Load failed:', error.message);
+      return;
+    }
+    if (data?.state) applyState(data.state);
+  }
+
+  async function saveState() {
+    const { error } = await supabase
+      .from('dashboard_state')
+      .upsert(
+        { id: DOC_ID, state: readState(), updated_at: new Date().toISOString() },
+        { onConflict: 'id' }
+      );
+
+    if (error) console.error('Save failed:', error.message);
+  }
+
+  function queueSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveState, 400);
+  }
+
+  for (const id of FIELD_IDS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.addEventListener('input', queueSave);
+    el.addEventListener('change', queueSave);
+  }
+
+  await loadState();
+</script>
 </body></html>
